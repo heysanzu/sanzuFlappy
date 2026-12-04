@@ -133,18 +133,74 @@ function drawBird() {
 }
 
 let shards = [];
+let cracks = [];
+let crashFrame = 0;
+let impact = { x: 0, y: 0 };
+
+function makeCracks(x, y) {
+    cracks = [];
+    const n   = 11 + Math.floor(Math.random() * 4);
+    const max = Math.min(W, H) * 0.3;
+    for (let i = 0; i < n; i++) {
+        let a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const len = 80 + Math.random() * max;
+        const pts = [[x, y]];
+        let d = 0;
+        while (d < len) {
+            d += 10 + Math.random() * 18;
+            a += (Math.random() - 0.5) * 0.4;
+            pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d]);
+        }
+        cracks.push(pts);
+    }
+}
+
+function drawCracks() {
+    if (!cracks.length) return;
+    const reveal = Math.min(1, crashFrame / 7);
+    const fade   = Math.min(1, Math.max(0, (80 - crashFrame) / 25));
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.lineJoin = 'round';
+    for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(40,40,40,0.75)';
+        ctx.lineWidth   = pass === 0 ? 2.4 : 1;
+        const off       = pass === 0 ? 1 : 0;
+        for (const pts of cracks) {
+            const last = Math.ceil((pts.length - 1) * reveal);
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0] + off, pts[0][1] + off);
+            for (let k = 1; k <= last; k++) ctx.lineTo(pts[k][0] + off, pts[k][1] + off);
+            ctx.stroke();
+        }
+        if (reveal >= 1) {
+            for (const m of [2, 4, 7]) {
+                for (let i = 0; i < cracks.length; i++) {
+                    const c1 = cracks[i][m];
+                    const c2 = cracks[(i + 1) % cracks.length][m];
+                    if (!c1 || !c2 || (i * 7 + m) % 3 === 0) continue;
+                    ctx.beginPath();
+                    ctx.moveTo(c1[0] + off, c1[1] + off);
+                    ctx.lineTo(c2[0] + off, c2[1] + off);
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+    ctx.restore();
+}
 
 function shatter() {
     const s    = CFG.birdSize;
-    const n    = 4;
+    const n    = 6;
     const step = s / n;
     const pts  = [];
     for (let j = 0; j <= n; j++) {
         pts[j] = [];
         for (let i = 0; i <= n; i++) {
             const edge = i === 0 || j === 0 || i === n || j === n;
-            const jx   = edge ? 0 : (Math.random() - 0.5) * step * 0.7;
-            const jy   = edge ? 0 : (Math.random() - 0.5) * step * 0.7;
+            const jx   = edge ? 0 : (Math.random() - 0.5) * step * 0.8;
+            const jy   = edge ? 0 : (Math.random() - 0.5) * step * 0.8;
             pts[j][i]  = [-s / 2 + i * step + jx, -s / 2 + j * step + jy];
         }
     }
@@ -154,41 +210,53 @@ function shatter() {
     for (let j = 0; j < n; j++) {
         for (let i = 0; i < n; i++) {
             const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i];
-            for (const tri of [[a, b, c], [a, c, d]]) {
+            const tris = Math.random() < 0.5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
+            for (const tri of tris) {
                 const cx    = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
                 const cy    = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
                 const wx    = cx * cos - cy * sin;
                 const wy    = cx * sin + cy * cos;
                 const len   = Math.hypot(wx, wy) || 1;
-                const speed = 1.5 + Math.random() * 4.5;
+                const speed = 1 + Math.random() * 5;
                 shards.push({
                     tri, cx, cy,
                     x:    bird.x + wx,
                     y:    bird.y + wy,
-                    vx:   wx / len * speed + (Math.random() - 0.5) * 1.5,
-                    vy:   wy / len * speed - 2 - Math.random() * 2,
+                    vx:   wx / len * speed - CFG.pipeSpeed * 0.6 + (Math.random() - 0.5) * 1.5,
+                    vy:   wy / len * speed - 1.5 - Math.random() * 3.5,
                     rot:  bird.rot,
-                    spin: (Math.random() - 0.5) * 0.4,
+                    spin: (Math.random() - 0.5) * 0.45,
                     life: 1,
                 });
             }
         }
     }
+    impact     = { x: bird.x, y: bird.y };
+    crashFrame = 0;
+    makeCracks(impact.x, impact.y);
 }
 
 function drawShards() {
-    const s = CFG.birdSize;
+    const s      = CFG.birdSize;
+    const floorY = H - CFG.groundH;
     for (const sh of shards) {
         sh.x   += sh.vx;
         sh.y   += sh.vy;
         sh.vy  += CFG.gravity * 0.8;
         sh.rot += sh.spin;
-        sh.life = Math.max(0, sh.life - 0.02);
+        sh.life = Math.max(0, sh.life - 0.011);
+
+        if (sh.y > floorY) {
+            sh.y    = floorY;
+            sh.vy   = -Math.abs(sh.vy) * 0.35;
+            sh.vx  *= 0.7;
+            sh.spin *= 0.6;
+        }
 
         ctx.save();
         ctx.translate(sh.x, sh.y);
         ctx.rotate(sh.rot);
-        ctx.globalAlpha = sh.life;
+        ctx.globalAlpha = Math.min(1, sh.life * 2.5);
         ctx.beginPath();
         sh.tri.forEach((p, k) => {
             const px = p[0] - sh.cx, py = p[1] - sh.cy;
@@ -203,11 +271,14 @@ function drawShards() {
             ctx.fillStyle = '#000000';
             ctx.fillRect(-s, -s, s * 2, s * 2);
         }
-        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.12 + 0.3 * Math.abs(Math.sin(sh.rot * 2))) + ')';
         ctx.fillRect(-s, -s, s * 2, s * 2);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx.lineWidth   = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.lineWidth   = 1.2;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.lineWidth   = 0.5;
         ctx.stroke();
         ctx.restore();
     }
@@ -263,7 +334,7 @@ function onDead() {
         document.getElementById('start-btn').addEventListener('click', flap);
         showUI();
         state = 'idle';
-    }, 900);
+    }, 1300);
 }
 
 function loop() {
@@ -271,10 +342,16 @@ function loop() {
 
     if (state === 'idle') { drawIdle(); return; }
     if (state === 'dead') {
+        crashFrame++;
+        const amp = Math.max(0, 1 - crashFrame / 18) * 9;
+        ctx.save();
+        ctx.translate((Math.random() - 0.5) * amp * 2, (Math.random() - 0.5) * amp * 2);
         drawBackground();
         pipes.forEach(drawPipe);
         drawGround();
+        drawCracks();
         drawShards();
+        ctx.restore();
         return;
     }
 

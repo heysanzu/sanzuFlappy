@@ -136,3 +136,69 @@ p {
     font-size: clamp(0.7rem, 2vw, 1rem) !important;
     color: #aaaaaa !important;
 }
+#pause-btn {
+    position: fixed;
+    top: clamp(8px, 2vw, 20px);
+    left: clamp(8px, 2vw, 20px);
+    background: #000000;
+    border: none;
+    border-radius: 50%;
+    width: clamp(36px, 6vw, 48px);
+    height: clamp(36px, 6vw, 48px);
+    cursor: pointer;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14%;
+    opacity: 0.75;
+    transition: opacity 0.2s;
+}
+#pause-btn:hover { opacity: 1; }
+#pause-btn.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+#pause-btn span {
+    display: block;
+    width: 11%;
+    height: 40%;
+    background: #ffffff;
+    border-radius: 1px;
+}
+.alt-btn {
+    display: block;
+    font-family: 'SanzuFont', 'Comic Sans MS', cursive;
+    font-size: clamp(0.8rem, 2.4vw, 1.1rem);
+    padding: clamp(5px, 1vw, 8px) clamp(10px, 2vw, 16px);
+    margin: clamp(6px, 1.2vw, 10px) auto 0;
+    background: transparent;
+    color: #ffffff;
+    border: 1px solid #555555;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.2s;
+}
+.alt-btn:hover,
+.alt-btn:active { background: #222222; }
+.main-btn {
+    display: block;
+    font-family: 'SanzuFont', 'Comic Sans MS', cursive;
+    font-size: clamp(1rem, 3vw, 1.4rem);
+    padding: clamp(6px, 1.2vw, 10px) clamp(12px, 2.5vw, 20px);
+    margin: clamp(8px, 1.5vw, 14px) auto 0;
+    background: #ffffff;
+    color: #000000;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+}
+.new-best { color: #ffd54a !important; }
+#score-chip.pulse { animation: pulse 0.5s ease; }
+@keyframes pulse {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.45); }
+    100% { transform: scale(1); }
+}

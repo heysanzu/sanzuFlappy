@@ -132,6 +132,87 @@ function drawBird() {
     ctx.restore();
 }
 
+let shards = [];
+
+function shatter() {
+    const s    = CFG.birdSize;
+    const n    = 4;
+    const step = s / n;
+    const pts  = [];
+    for (let j = 0; j <= n; j++) {
+        pts[j] = [];
+        for (let i = 0; i <= n; i++) {
+            const edge = i === 0 || j === 0 || i === n || j === n;
+            const jx   = edge ? 0 : (Math.random() - 0.5) * step * 0.7;
+            const jy   = edge ? 0 : (Math.random() - 0.5) * step * 0.7;
+            pts[j][i]  = [-s / 2 + i * step + jx, -s / 2 + j * step + jy];
+        }
+    }
+    const cos = Math.cos(bird.rot);
+    const sin = Math.sin(bird.rot);
+    shards = [];
+    for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+            const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i];
+            for (const tri of [[a, b, c], [a, c, d]]) {
+                const cx    = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
+                const cy    = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+                const wx    = cx * cos - cy * sin;
+                const wy    = cx * sin + cy * cos;
+                const len   = Math.hypot(wx, wy) || 1;
+                const speed = 1.5 + Math.random() * 4.5;
+                shards.push({
+                    tri, cx, cy,
+                    x:    bird.x + wx,
+                    y:    bird.y + wy,
+                    vx:   wx / len * speed + (Math.random() - 0.5) * 1.5,
+                    vy:   wy / len * speed - 2 - Math.random() * 2,
+                    rot:  bird.rot,
+                    spin: (Math.random() - 0.5) * 0.4,
+                    life: 1,
+                });
+            }
+        }
+    }
+}
+
+function drawShards() {
+    const s = CFG.birdSize;
+    for (const sh of shards) {
+        sh.x   += sh.vx;
+        sh.y   += sh.vy;
+        sh.vy  += CFG.gravity * 0.8;
+        sh.rot += sh.spin;
+        sh.life = Math.max(0, sh.life - 0.02);
+
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.globalAlpha = sh.life;
+        ctx.beginPath();
+        sh.tri.forEach((p, k) => {
+            const px = p[0] - sh.cx, py = p[1] - sh.cy;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.save();
+        ctx.clip();
+        if (birdImg.complete && birdImg.naturalWidth > 0) {
+            ctx.drawImage(birdImg, -s / 2 - sh.cx, -s / 2 - sh.cy, s, s);
+        } else {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(-s, -s, s * 2, s * 2);
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(-s, -s, s * 2, s * 2);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth   = 1;
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
 function drawIdle() {
     drawBackground();
     drawGround();
@@ -157,7 +238,13 @@ function hitTest() {
 }
 
 function flap() {
-    if (state === 'dead') return;
+    if (state === 'dead') {
+        drawBackground();
+        pipes.forEach(drawPipe);
+        drawGround();
+        drawShards();
+        return;
+    }
     if (state === 'idle') { startGame(); return; }
     bird.vy = CFG.flapForce;
     playFlap();
@@ -168,6 +255,7 @@ function onDead() {
     gameStarted = false;
     if (score > best) best = score;
 
+    shatter();
     playDie();
 
     setTimeout(() => {
@@ -181,7 +269,7 @@ function onDead() {
         document.getElementById('start-btn').addEventListener('click', flap);
         showUI();
         state = 'idle';
-    }, 550);
+    }, 900);
 }
 
 function loop() {

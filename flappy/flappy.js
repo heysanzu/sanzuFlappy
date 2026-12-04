@@ -238,13 +238,7 @@ function hitTest() {
 }
 
 function flap() {
-    if (state === 'dead') {
-        drawBackground();
-        pipes.forEach(drawPipe);
-        drawGround();
-        drawShards();
-        return;
-    }
+    if (state === 'dead') return;
     if (state === 'idle') { startGame(); return; }
     bird.vy = CFG.flapForce;
     playFlap();
@@ -276,7 +270,13 @@ function loop() {
     animId = requestAnimationFrame(loop);
 
     if (state === 'idle') { drawIdle(); return; }
-    if (state === 'dead') return;
+    if (state === 'dead') {
+        drawBackground();
+        pipes.forEach(drawPipe);
+        drawGround();
+        drawShards();
+        return;
+    }
 
     frame++;
 
